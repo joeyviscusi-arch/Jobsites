@@ -1,0 +1,1066 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Job Sites</title>
+
+  <link rel="preconnect" href="https://unpkg.com" />
+  <link rel="preconnect" href="https://tile.openstreetmap.org" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+
+  <style>
+    :root{
+      --bg:#0b1220;
+      --muted:#94a3b8;
+      --text:#e2e8f0;
+      --border:rgba(148,163,184,.18);
+      --good:#22c55e;
+      --warn:#f59e0b;
+      --info:#60a5fa;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 20% 10%, rgba(96,165,250,.18), transparent 60%),
+                  radial-gradient(1000px 700px at 80% 30%, rgba(34,197,94,.12), transparent 55%),
+                  #0b1220;
+      color:var(--text);
+    }
+    .wrap{ max-width:1400px; margin:24px auto; padding:0 18px 28px; }
+    header{
+      display:flex; gap:14px; align-items:flex-end; justify-content:space-between;
+      margin-bottom:16px;
+    }
+    h1{ margin:0; font-size:22px; letter-spacing:.2px; }
+    .sub{ color:var(--muted); font-size:13px; margin-top:4px; }
+    .toolbar{
+      display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:flex-end;
+    }
+    .input, button, textarea{
+      border:1px solid var(--border);
+      background: rgba(18,27,46,.9);
+      color:var(--text);
+      border-radius:10px;
+      padding:10px 12px;
+      font-size:13px;
+      outline:none;
+    }
+    textarea{ width:100%; }
+    .input{ min-width:220px; }
+    button{
+      cursor:pointer;
+      transition: transform .06s ease, border-color .15s ease, background .15s ease;
+    }
+    button:active{ transform: translateY(1px); }
+    button.primary{
+      background: rgba(96,165,250,.18);
+      border-color: rgba(96,165,250,.45);
+    }
+    button.ghost{ background: transparent; }
+    button.danger{
+      background: rgba(239,68,68,.14);
+      border-color: rgba(239,68,68,.45);
+    }
+
+    .layout{
+      display:grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap:14px;
+      align-items:start;
+    }
+
+    .board{
+      background: rgba(18,27,46,.7);
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:12px;
+      min-height:620px;
+      backdrop-filter: blur(8px);
+    }
+    .boardHead{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px;
+      padding-bottom:10px;
+      border-bottom:1px solid rgba(148,163,184,.12);
+      margin-bottom:10px;
+    }
+    .boardTitle{ font-weight:800; font-size:13px; letter-spacing:.4px; text-transform:uppercase; }
+    .pill{
+      font-size:12px;
+      color:var(--muted);
+      border:1px solid rgba(148,163,184,.18);
+      padding:4px 8px;
+      border-radius:999px;
+      background: rgba(15,23,42,.6);
+    }
+    .cards{ display:flex; flex-direction:column; gap:10px; margin-top:10px; }
+    .card{
+      border:1px solid rgba(148,163,184,.16);
+      background: rgba(15,23,42,.8);
+      border-radius:14px;
+      padding:10px 10px 9px;
+      box-shadow: 0 8px 22px rgba(0,0,0,.28);
+    }
+    .toprow{
+      display:flex; align-items:flex-start; justify-content:space-between; gap:10px;
+    }
+    .jobname{ font-weight:800; font-size:14px; margin:0; }
+    .meta{ color:var(--muted); font-size:12px; margin-top:4px; line-height:1.35; }
+    .badges{ display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .badge{
+      font-size:11px;
+      border-radius:999px;
+      padding:3px 8px;
+      border:1px solid rgba(148,163,184,.18);
+      background: rgba(18,27,46,.7);
+      color: var(--text);
+      user-select:none;
+    }
+    .badge.good{ border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.12); }
+    .badge.warn{ border-color: rgba(245,158,11,.45); background: rgba(245,158,11,.12); }
+    .badge.info{ border-color: rgba(96,165,250,.45); background: rgba(96,165,250,.12); }
+
+    .actions{
+      display:flex; gap:8px; justify-content:space-between; align-items:center;
+      margin-top:10px;
+    }
+    .rowbtns{ display:flex; gap:8px; align-items:center; }
+    .mini{
+      padding:7px 9px;
+      border-radius:10px;
+      font-size:12px;
+      background: rgba(18,27,46,.9);
+    }
+
+    .side{
+      background: rgba(18,27,46,.7);
+      border:1px solid var(--border);
+      border-radius:16px;
+      overflow:hidden;
+      backdrop-filter: blur(8px);
+    }
+    .sideHead{
+      padding:12px 12px 10px;
+      border-bottom:1px solid rgba(148,163,184,.12);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .sideTitle{ font-weight:800; font-size:13px; letter-spacing:.3px; text-transform:uppercase; }
+    .sideBody{ padding:12px; }
+    #map{ height: 520px; border-radius:14px; border:1px solid rgba(148,163,184,.12); }
+
+    .tog{
+      display:flex; align-items:center; gap:8px;
+      border:1px solid rgba(148,163,184,.18);
+      background: rgba(15,23,42,.55);
+      padding:6px 10px;
+      border-radius:999px;
+      font-size:12px;
+      color:var(--muted);
+      user-select:none;
+    }
+    .tog input{ transform: translateY(1px); }
+
+    .tinyhelp{ font-size:12px; color: var(--muted); margin-top:6px; line-height:1.35; }
+
+    .table{
+      border:1px solid rgba(148,163,184,.16);
+      border-radius:14px;
+      overflow:hidden;
+    }
+    table{ width:100%; border-collapse:collapse; }
+    thead{
+      background: rgba(18,27,46,.9);
+      color: var(--muted);
+      font-size:12px;
+    }
+    th, td{
+      padding:10px 10px;
+      border-bottom:1px solid rgba(148,163,184,.10);
+      vertical-align:top;
+      font-size:12px;
+    }
+    tbody tr:hover{ background: rgba(96,165,250,.08); }
+    .linkbtn{
+      border:1px solid rgba(148,163,184,.18);
+      background: rgba(18,27,46,.85);
+      padding:6px 10px;
+      border-radius:10px;
+      cursor:pointer;
+      font-size:12px;
+    }
+
+    .overlay{
+      position:fixed;
+      inset:0;
+      background: rgba(0,0,0,.55);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding:16px;
+      z-index:9999;
+    }
+    .modal{
+      width:min(980px, 96vw);
+      max-height: 92vh;
+      overflow:auto;
+      border:1px solid rgba(148,163,184,.22);
+      border-radius:16px;
+      background: rgba(15,23,42,.96);
+      color: var(--text);
+      box-shadow: 0 18px 50px rgba(0,0,0,.55);
+    }
+    .modalHead{
+      padding:14px 16px;
+      border-bottom:1px solid rgba(148,163,184,.12);
+      display:flex; align-items:center; justify-content:space-between;
+      gap:10px;
+      position:sticky;
+      top:0;
+      background: rgba(15,23,42,.98);
+      backdrop-filter: blur(8px);
+      z-index:1;
+    }
+    .modalBody{ padding:14px 16px; display:grid; gap:12px; }
+    .modalFoot{
+      padding:14px 16px;
+      border-top:1px solid rgba(148,163,184,.12);
+      display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap;
+      position:sticky;
+      bottom:0;
+      background: rgba(15,23,42,.98);
+      backdrop-filter: blur(8px);
+    }
+    .grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    .grid3{
+      display:grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap:10px;
+    }
+    label{ font-size:12px; color: var(--muted); display:block; margin:0 0 6px; }
+
+    @media (max-width: 1200px){
+      .layout{ grid-template-columns: 1fr; }
+      #map{ height: 420px; }
+    }
+    @media (max-width: 680px){
+      header{ flex-direction:column; align-items:flex-start; }
+      .toolbar{ justify-content:flex-start; }
+      .grid{ grid-template-columns: 1fr; }
+      .grid3{ grid-template-columns: 1fr; }
+      .input{ min-width: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Job Sites</h1>
+        <div class="sub">Track job sites, subcontractors, and map pins. Autosaves locally.</div>
+      </div>
+      <div class="toolbar">
+        <input id="search" class="input" placeholder="Search site, address, subcontractor" />
+        <select id="sortBy" class="input">
+          <option value="az">A → Z</option>
+          <option value="za">Z → A</option>
+          <option value="newest">Newest Added</option>
+          <option value="oldest">Oldest Added</option>
+          <option value="subs">Most Subcontractors</option>
+        </select>
+        <button class="primary" id="newBtn" type="button">New job site</button>
+        <button class="ghost" id="exportBtn" type="button">Export CSV</button>
+        <button class="danger" id="resetBtn" type="button">Reset demo</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <section class="board">
+        <div class="boardHead">
+          <div class="boardTitle">Active</div>
+          <div class="pill" id="countPill">0</div>
+        </div>
+        <div class="cards" id="cards"></div>
+      </section>
+
+      <aside class="side">
+        <div class="sideHead">
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <div class="sideTitle">Map</div>
+            <div class="pill" id="mapPill">No site selected</div>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <label class="tog"><input type="checkbox" id="showAllToggle" /> Show all filtered</label>
+            <button class="mini ghost" id="fitBtn" type="button">Fit to pins</button>
+            <button class="mini" id="gmapsBtn" type="button">Open in Google Maps</button>
+          </div>
+        </div>
+        <div class="sideBody">
+          <div id="map"></div>
+          <div class="tinyhelp" style="margin-top:10px">
+            Select a card to set the active site. Use Show all filtered to drop pins for everything in your search.
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Site modal -->
+  <div class="overlay" id="siteOverlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="siteTitle">
+      <div class="modalHead">
+        <div style="font-weight:900" id="siteTitle">New job site</div>
+        <button class="mini" id="siteCloseBtn" type="button">Close</button>
+      </div>
+
+      <div class="modalBody">
+        <div>
+          <label>Job site name</label>
+          <input class="input" style="width:100%" id="f_siteName" />
+        </div>
+
+        <div>
+          <label>Address</label>
+          <input class="input" style="width:100%" id="f_address" placeholder="Street, City, State ZIP" />
+          <div class="tinyhelp">If a new build does not map, paste latitude and longitude from Google Maps.</div>
+        </div>
+
+        <div class="grid3">
+          <div>
+            <label>Latitude</label>
+            <input class="input" style="width:100%" id="f_lat" placeholder="Example 27.9506" />
+          </div>
+          <div>
+            <label>Longitude</label>
+            <input class="input" style="width:100%" id="f_lng" placeholder="Example -82.4572" />
+          </div>
+          <div style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
+            <button class="mini" id="locateBtn" type="button">Locate</button>
+            <button class="mini ghost" id="centerBtn" type="button">Center</button>
+          </div>
+        </div>
+
+        <div>
+          <label>Notes</label>
+          <textarea class="input" id="f_notes" placeholder="Gate code, delivery constraints, access notes"></textarea>
+        </div>
+
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+          <div style="font-weight:900">Subcontractors</div>
+          <button class="mini" id="addSubBtn" type="button">Add subcontractor</button>
+        </div>
+
+        <div class="table">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:20%">Company</th>
+                <th style="width:12%">CSI division</th>
+                <th style="width:25%">Scope</th>
+                <th style="width:18%">Contact</th>
+                <th style="width:20%">Notes</th>
+                <th style="width:5%">Edit</th>
+              </tr>
+            </thead>
+            <tbody id="subsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="modalFoot">
+        <input type="hidden" id="f_id" />
+        <button class="ghost mini" id="deleteBtn" type="button">Delete site</button>
+        <button class="primary mini" id="saveBtn" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sub modal -->
+  <div class="overlay" id="subOverlay" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="subTitleText">
+      <div class="modalHead">
+        <div style="font-weight:900" id="subTitleText">Add subcontractor</div>
+        <button class="mini" id="subCloseBtn" type="button">Close</button>
+      </div>
+
+      <div class="modalBody">
+        <div class="grid">
+          <div>
+            <label>Company</label>
+            <input class="input" style="width:100%" id="s_company" />
+          </div>
+          <div>
+            <label>Contact</label>
+            <input class="input" style="width:100%" id="s_contact" placeholder="Name, phone, email" />
+          </div>
+        </div>
+        <div class="grid">
+          <div>
+            <label>CSI division</label>
+            <input class="input" style="width:100%" id="s_division" placeholder="Example 15 Mechanical" />
+          </div>
+          <div>
+            <label>Scope</label>
+            <input class="input" style="width:100%" id="s_scope" placeholder="Example grading, HVAC, temp power, concrete" />
+          </div>
+        </div>
+        <div>
+          <label>Notes</label>
+          <textarea class="input" id="s_notes" placeholder="Anything important about this sub"></textarea>
+        </div>
+      </div>
+
+      <div class="modalFoot">
+        <input type="hidden" id="s_id" />
+        <button class="ghost mini" id="subDeleteBtn" type="button">Delete</button>
+        <button class="primary mini" id="subSaveBtn" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+  <script>
+    const STORAGE_KEY = "job_sites_single_list_v3";
+
+    const elCards = document.getElementById("cards");
+    const elSearch = document.getElementById("search");
+    const countPill = document.getElementById("countPill");
+    const mapPill = document.getElementById("mapPill");
+    const showAllToggle = document.getElementById("showAllToggle");
+
+    const siteOverlay = document.getElementById("siteOverlay");
+    const subOverlay = document.getElementById("subOverlay");
+
+    const siteTitle = document.getElementById("siteTitle");
+    const subTitleText = document.getElementById("subTitleText");
+
+    const f = {
+      id: document.getElementById("f_id"),
+      siteName: document.getElementById("f_siteName"),
+      address: document.getElementById("f_address"),
+      lat: document.getElementById("f_lat"),
+      lng: document.getElementById("f_lng"),
+      notes: document.getElementById("f_notes")
+    };
+
+    const s = {
+      id: document.getElementById("s_id"),
+      company: document.getElementById("s_company"),
+      contact: document.getElementById("s_contact"),
+      division: document.getElementById("s_division"),
+      scope: document.getElementById("s_scope"),
+      notes: document.getElementById("s_notes")
+    };
+
+    const subsBody = document.getElementById("subsBody");
+
+    function uid(){
+      return "ID" + Math.random().toString(16).slice(2) + Date.now().toString(16);
+    }
+
+    function seedDemo(){
+      return [
+        {
+          id: uid(),
+          siteName: "Sample job site",
+          address: "1410 N Westshore Blvd, Tampa, FL 33607",
+          lat: "",
+          lng: "",
+          notes: "Delivery after 7am. Call ahead.",
+          subs: [
+            { id: uid(), company: "Sunshine Mechanical", contact: "Mike 555 0101", division: "15 Mechanical", scope: "HVAC rough in", notes: "" },
+            { id: uid(), company: "Gulf Electric", contact: "Sarah 555 0202", division: "26 Electrical", scope: "Temp power tie in", notes: "Need 48 hour notice" }
+          ]
+        }
+      ];
+    }
+
+    function load(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return seedDemo();
+        const data = JSON.parse(raw);
+        if(!Array.isArray(data)) return seedDemo();
+        return data;
+      }catch{
+        return seedDemo();
+      }
+    }
+
+    function save(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.sites));
+    }
+
+    const state = {
+      sites: load(),
+      selectedSiteId: null,
+      editingSubId: null,
+      _tempSubs: []
+    };
+
+    function escapeHtml(v){
+      return String(v ?? "")
+        .replaceAll("&","&amp;")
+        .replaceAll("<","&lt;")
+        .replaceAll(">","&gt;")
+        .replaceAll('"',"&quot;")
+        .replaceAll("'","&#039;");
+    }
+
+    function openOverlay(el){
+      el.style.display = "flex";
+      el.setAttribute("aria-hidden", "false");
+      document.body.style.overflow = "hidden";
+    }
+
+    function closeOverlay(el){
+      el.style.display = "none";
+      el.setAttribute("aria-hidden", "true");
+      document.body.style.overflow = "";
+    }
+
+    function filteredSites(){
+      const q = elSearch.value.trim().toLowerCase();
+      const sort = document.getElementById("sortBy").value;
+
+      let sites = state.sites.filter(site => {
+        if(!q) return true;
+        const subsText = (site.subs || []).map(x => [x.company,x.contact,x.division,x.scope,x.notes].join(" ")).join(" ");
+        const hay = [site.siteName, site.address, site.notes, subsText].join(" ").toLowerCase();
+        return hay.includes(q);
+      });
+
+      switch(sort){
+        case "az":
+          sites.sort((a,b)=>(a.siteName||"").localeCompare(b.siteName||"",undefined,{sensitivity:"base"}));
+          break;
+        case "za":
+          sites.sort((a,b)=>(b.siteName||"").localeCompare(a.siteName||"",undefined,{sensitivity:"base"}));
+          break;
+        case "newest":
+          sites = [...sites].reverse();
+          break;
+        case "oldest":
+          break;
+        case "subs":
+          sites.sort((a,b)=>(b.subs?.length||0)-(a.subs?.length||0));
+          break;
+      }
+      return sites;
+    }
+
+    function countSubs(site){
+      return Array.isArray(site.subs) ? site.subs.length : 0;
+    }
+
+    function siteCardHtml(site){
+      const subs = countSubs(site);
+      const hasCoords = site.lat && site.lng;
+
+      return `
+        <div class="card" data-id="${escapeHtml(site.id)}">
+          <div class="toprow">
+            <div style="min-width:0">
+              <p class="jobname">${escapeHtml(site.siteName || "Untitled site")}</p>
+              <div class="meta">
+                ${site.address ? `<div><span style="color:var(--muted)">Address</span> ${escapeHtml(site.address)}</div>` : ""}
+              </div>
+            </div>
+            <div class="rowbtns">
+              <button class="mini" data-action="edit" type="button">Edit</button>
+            </div>
+          </div>
+
+          <div class="badges">
+            <span class="badge info">Active</span>
+            <span class="badge info">${subs} subcontractor${subs===1?"":"s"}</span>
+            <span class="badge ${hasCoords ? "good":"warn"}">${hasCoords ? "Mapped":"Not mapped"}</span>
+          </div>
+
+          <div class="actions">
+            <button class="mini ghost" data-action="select" type="button">Select</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function render(){
+      const list = filteredSites();
+      countPill.textContent = String(list.length);
+
+      elCards.innerHTML = list.map(siteCardHtml).join("");
+      wireCardButtons();
+
+      if(showAllToggle.checked) drawAllFilteredPins();
+      else drawSelectedPin();
+    }
+
+    function wireCardButtons(){
+      elCards.querySelectorAll("[data-action='edit']").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const card = e.target.closest(".card");
+          openEditSite(card.dataset.id);
+        });
+      });
+
+      elCards.querySelectorAll("[data-action='select']").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const card = e.target.closest(".card");
+          selectSite(card.dataset.id);
+          if(showAllToggle.checked) drawAllFilteredPins();
+          else drawSelectedPin();
+        });
+      });
+
+      elCards.querySelectorAll(".card").forEach(card => {
+        card.addEventListener("click", (e) => {
+          if(e.target.closest("button")) return;
+          selectSite(card.dataset.id);
+          if(showAllToggle.checked) drawAllFilteredPins();
+          else drawSelectedPin();
+        });
+      });
+    }
+
+    function selectSite(id){
+      state.selectedSiteId = id;
+      const site = state.sites.find(x => x.id === id);
+      mapPill.textContent = site ? (site.siteName || "Selected") : "No site selected";
+    }
+
+    function clearSiteForm(){
+      f.id.value = "";
+      f.siteName.value = "";
+      f.address.value = "";
+      f.lat.value = "";
+      f.lng.value = "";
+      f.notes.value = "";
+      subsBody.innerHTML = "";
+      state._tempSubs = [];
+      document.getElementById("deleteBtn").style.display = "none";
+    }
+
+    function fillSiteForm(site){
+      f.id.value = site.id || "";
+      f.siteName.value = site.siteName || "";
+      f.address.value = site.address || "";
+      f.lat.value = site.lat || "";
+      f.lng.value = site.lng || "";
+      f.notes.value = site.notes || "";
+      document.getElementById("deleteBtn").style.display = "inline-block";
+      renderSubsTable(site);
+    }
+
+    function renderSubsTable(site){
+      const subs = Array.isArray(site.subs) ? site.subs : [];
+      subsBody.innerHTML = subs.map(sub => `
+        <tr data-subid="${escapeHtml(sub.id)}">
+          <td>${escapeHtml(sub.company)}</td>
+          <td>${escapeHtml(sub.division)}</td>
+          <td>${escapeHtml(sub.scope)}</td>
+          <td>${escapeHtml(sub.contact)}</td>
+          <td>${escapeHtml(sub.notes)}</td>
+          <td><button class="linkbtn" type="button" data-action="editSub">Edit</button></td>
+        </tr>
+      `).join("");
+
+      subsBody.querySelectorAll("[data-action='editSub']").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const tr = e.target.closest("tr");
+          openEditSub(tr.dataset.subid);
+        });
+      });
+    }
+
+    function getEditingSubs(){
+      const siteId = f.id.value;
+      const existing = state.sites.find(x => x.id === siteId);
+      if(existing && Array.isArray(existing.subs)) return existing.subs;
+      return state._tempSubs;
+    }
+
+    function openNewSite(){
+      clearSiteForm();
+      siteTitle.textContent = "New job site";
+      openOverlay(siteOverlay);
+      setTimeout(() => f.siteName.focus(), 0);
+    }
+
+    function openEditSite(id){
+      const site = state.sites.find(x => x.id === id);
+      if(!site) return;
+      fillSiteForm(site);
+      siteTitle.textContent = "Edit job site";
+      openOverlay(siteOverlay);
+      setTimeout(() => f.siteName.focus(), 0);
+    }
+
+    function upsertSiteFromForm(){
+      const siteName = f.siteName.value.trim();
+      if(!siteName){
+        alert("Job site name is required");
+        return;
+      }
+
+      const site = {
+        id: f.id.value || uid(),
+        siteName,
+        address: f.address.value.trim(),
+        lat: f.lat.value.trim(),
+        lng: f.lng.value.trim(),
+        notes: f.notes.value.trim(),
+        subs: getEditingSubs()
+      };
+
+      const idx = state.sites.findIndex(x => x.id === site.id);
+      if(idx >= 0) state.sites[idx] = site;
+      else state.sites.unshift(site);
+
+      save();
+      selectSite(site.id);
+      render();
+      closeOverlay(siteOverlay);
+    }
+
+    function deleteSite(){
+      const id = f.id.value;
+      if(!id) return;
+      const ok = confirm("Delete this job site?");
+      if(!ok) return;
+
+      state.sites = state.sites.filter(x => x.id !== id);
+      save();
+
+      if(state.selectedSiteId === id){
+        state.selectedSiteId = null;
+        mapPill.textContent = "No site selected";
+      }
+
+      render();
+      closeOverlay(siteOverlay);
+    }
+
+    function openAddSub(){
+      state.editingSubId = null;
+      s.id.value = "";
+      s.company.value = "";
+      s.contact.value = "";
+      s.division.value = "";
+      s.scope.value = "";
+      s.notes.value = "";
+      subTitleText.textContent = "Add subcontractor";
+      document.getElementById("subDeleteBtn").style.display = "none";
+      openOverlay(subOverlay);
+      setTimeout(() => s.company.focus(), 0);
+    }
+
+    function openEditSub(subId){
+      const subs = getEditingSubs();
+      const sub = subs.find(x => x.id === subId);
+      if(!sub) return;
+
+      state.editingSubId = subId;
+      s.id.value = sub.id;
+      s.company.value = sub.company || "";
+      s.contact.value = sub.contact || "";
+      s.division.value = sub.division || "";
+      s.scope.value = sub.scope || "";
+      s.notes.value = sub.notes || "";
+      subTitleText.textContent = "Edit subcontractor";
+      document.getElementById("subDeleteBtn").style.display = "inline-block";
+      openOverlay(subOverlay);
+      setTimeout(() => s.company.focus(), 0);
+    }
+
+    function upsertSubFromForm(){
+      const company = s.company.value.trim();
+      if(!company){
+        alert("Company is required");
+        return;
+      }
+
+      const sub = {
+        id: s.id.value || uid(),
+        company,
+        contact: s.contact.value.trim(),
+        division: s.division.value.trim(),
+        scope: s.scope.value.trim(),
+        notes: s.notes.value.trim()
+      };
+
+      const site = state.sites.find(x => x.id === f.id.value);
+      if(site){
+        if(!Array.isArray(site.subs)) site.subs = [];
+        const idx = site.subs.findIndex(x => x.id === sub.id);
+        if(idx >= 0) site.subs[idx] = sub;
+        else site.subs.push(sub);
+        save();
+        renderSubsTable(site);
+      }else{
+        const idx = state._tempSubs.findIndex(x => x.id === sub.id);
+        if(idx >= 0) state._tempSubs[idx] = sub;
+        else state._tempSubs.push(sub);
+        renderSubsTable({ subs: state._tempSubs });
+      }
+
+      closeOverlay(subOverlay);
+    }
+
+    function deleteSub(){
+      const subId = s.id.value;
+      if(!subId) return;
+      const ok = confirm("Delete this subcontractor?");
+      if(!ok) return;
+
+      const site = state.sites.find(x => x.id === f.id.value);
+      if(site){
+        site.subs = (site.subs || []).filter(x => x.id !== subId);
+        save();
+        renderSubsTable(site);
+      }else{
+        state._tempSubs = state._tempSubs.filter(x => x.id !== subId);
+        renderSubsTable({ subs: state._tempSubs });
+      }
+
+      closeOverlay(subOverlay);
+    }
+
+    function exportCsv(){
+      const sitesCols = ["site_id","site_name","address","lat","lng","notes"];
+      const subsCols = ["site_id","sub_id","company","contact","division","scope","notes"];
+
+      const siteRows = state.sites.map(x => sitesCols.map(c => {
+        const v = ({
+          site_id: x.id, site_name: x.siteName, address: x.address,
+          lat: x.lat, lng: x.lng, notes: x.notes
+        })[c] ?? "";
+        return `"${String(v).replaceAll('"','""')}"`;
+      }).join(","));
+
+      const subRows = state.sites.flatMap(site => (site.subs || []).map(sub => subsCols.map(c => {
+        const v = ({
+          site_id: site.id, sub_id: sub.id, company: sub.company, contact: sub.contact,
+          division: sub.division, scope: sub.scope, notes: sub.notes
+        })[c] ?? "";
+        return `"${String(v).replaceAll('"','""')}"`;
+      }).join(",")));
+
+      const csv = "SITES\n" + sitesCols.join(",") + "\n" + siteRows.join("\n") +
+                  "\n\nSUBCONTRACTORS\n" + subsCols.join(",") + "\n" + subRows.join("\n") + "\n";
+
+      const blob = new Blob([csv], { type:"text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "job_sites_export.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function closeOnBackdropClick(overlay){
+      overlay.addEventListener("click", (e) => {
+        if(e.target === overlay) closeOverlay(overlay);
+      });
+    }
+
+    closeOnBackdropClick(siteOverlay);
+    closeOnBackdropClick(subOverlay);
+
+    document.addEventListener("keydown", (e) => {
+      if(e.key !== "Escape") return;
+      if(siteOverlay.style.display === "flex") closeOverlay(siteOverlay);
+      if(subOverlay.style.display === "flex") closeOverlay(subOverlay);
+    });
+
+    document.getElementById("newBtn").addEventListener("click", openNewSite);
+    document.getElementById("exportBtn").addEventListener("click", exportCsv);
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      const ok = confirm("Reset to demo data? This overwrites your saved job sites.");
+      if(!ok) return;
+      state.sites = seedDemo();
+      state.selectedSiteId = null;
+      save();
+      render();
+      mapPill.textContent = "No site selected";
+      clearMapMarkers();
+    });
+
+    document.getElementById("siteCloseBtn").addEventListener("click", () => closeOverlay(siteOverlay));
+    document.getElementById("subCloseBtn").addEventListener("click", () => closeOverlay(subOverlay));
+
+    document.getElementById("saveBtn").addEventListener("click", upsertSiteFromForm);
+    document.getElementById("deleteBtn").addEventListener("click", deleteSite);
+
+    document.getElementById("addSubBtn").addEventListener("click", openAddSub);
+    document.getElementById("subSaveBtn").addEventListener("click", upsertSubFromForm);
+    document.getElementById("subDeleteBtn").addEventListener("click", deleteSub);
+
+    elSearch.addEventListener("input", render);
+    document.getElementById("sortBy").addEventListener("change", render);
+
+    let map, markerLayer;
+    let markersBySiteId = new Map();
+
+    function initMap(){
+      map = L.map("map", { zoomControl: true }).setView([27.9506, -82.4572], 9);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap contributors"
+      }).addTo(map);
+      markerLayer = L.layerGroup().addTo(map);
+    }
+
+    function clearMapMarkers(){
+      if(markerLayer) markerLayer.clearLayers();
+      markersBySiteId.clear();
+    }
+
+    function popupHtml(site){
+      const subs = (site.subs || []).length;
+      return `
+        <b>${escapeHtml(site.siteName || "Job site")}</b><br>
+        ${escapeHtml(site.address || "")}<br>
+        <span style="color:#94a3b8">Subs</span> ${subs}
+      `;
+    }
+
+    function drawSelectedPin(){
+      clearMapMarkers();
+      const site = state.sites.find(x => x.id === state.selectedSiteId);
+      if(!site) return;
+
+      const lat = Number(site.lat);
+      const lng = Number(site.lng);
+      if(!isFinite(lat) || !isFinite(lng)) return;
+
+      const m = L.marker([lat,lng]).addTo(markerLayer).bindPopup(popupHtml(site));
+      markersBySiteId.set(site.id, m);
+      m.openPopup();
+      map.setView([lat,lng], 14);
+    }
+
+    function drawAllFilteredPins(){
+      clearMapMarkers();
+      const list = filteredSites();
+
+      const pts = [];
+      list.forEach(site => {
+        const lat = Number(site.lat);
+        const lng = Number(site.lng);
+        if(!isFinite(lat) || !isFinite(lng)) return;
+
+        const m = L.marker([lat,lng]).addTo(markerLayer).bindPopup(popupHtml(site));
+        m.on("click", () => selectSite(site.id));
+        markersBySiteId.set(site.id, m);
+        pts.push([lat,lng]);
+      });
+
+      if(pts.length === 0) return;
+
+      const bounds = L.latLngBounds(pts);
+      map.fitBounds(bounds.pad(0.15));
+    }
+
+    async function geocodeAddress(address){
+      const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(address);
+      const res = await fetch(url, { headers: { "Accept": "application/json" } });
+      if(!res.ok) throw new Error("Geocoding failed");
+      const data = await res.json();
+      if(!Array.isArray(data) || data.length === 0) return null;
+      return { lat: data[0].lat, lng: data[0].lon };
+    }
+
+    document.getElementById("locateBtn").addEventListener("click", async () => {
+      const addr = f.address.value.trim();
+      if(!addr){
+        alert("Enter an address first");
+        return;
+      }
+      try{
+        const result = await geocodeAddress(addr);
+        if(!result){
+          alert("No match found. Add city and ZIP. For new builds paste latitude and longitude from Google Maps.");
+          return;
+        }
+        f.lat.value = String(result.lat);
+        f.lng.value = String(result.lng);
+
+        const lat = Number(result.lat);
+        const lng = Number(result.lng);
+
+        clearMapMarkers();
+        const tempSite = { siteName: f.siteName.value, address: addr, subs: [] };
+        L.marker([lat,lng]).addTo(markerLayer).bindPopup(popupHtml(tempSite)).openPopup();
+        map.setView([lat,lng], 14);
+      }catch{
+        alert("Locate failed. This is often blocked by a browser privacy extension or network. Paste latitude and longitude from Google Maps instead.");
+      }
+    });
+
+    document.getElementById("centerBtn").addEventListener("click", () => {
+      const lat = Number(f.lat.value);
+      const lng = Number(f.lng.value);
+      if(isFinite(lat) && isFinite(lng)){
+        map.setView([lat,lng], 14);
+        return;
+      }
+      map.setView([27.9506, -82.4572], 9);
+    });
+
+    document.getElementById("fitBtn").addEventListener("click", () => {
+      if(showAllToggle.checked){
+        drawAllFilteredPins();
+        return;
+      }
+      const site = state.sites.find(x => x.id === state.selectedSiteId);
+      if(!site) return;
+      const lat = Number(site.lat);
+      const lng = Number(site.lng);
+      if(!isFinite(lat) || !isFinite(lng)) return;
+      map.setView([lat,lng], 14);
+    });
+
+    document.getElementById("gmapsBtn").addEventListener("click", () => {
+      const site = state.sites.find(x => x.id === state.selectedSiteId);
+      if(!site){
+        alert("Select a site first");
+        return;
+      }
+      if(site.lat && site.lng){
+        const url = "https://www.google.com/maps?q=" + encodeURIComponent(site.lat + "," + site.lng);
+        window.open(url, "_blank");
+        return;
+      }
+      if(site.address){
+        const url = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(site.address);
+        window.open(url, "_blank");
+        return;
+      }
+      alert("This site has no address or coordinates yet.");
+    });
+
+    showAllToggle.addEventListener("change", () => {
+      if(showAllToggle.checked) drawAllFilteredPins();
+      else drawSelectedPin();
+    });
+
+    render();
+    initMap();
+  </script>
+</body>
+</html>
